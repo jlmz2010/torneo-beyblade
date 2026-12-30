@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Torneo Beyblade X</title>
+  <style>
+    /* Paleta de colores original en tonos azul profundo y cian */
+    :root {
+      color-scheme: dark;
+      --bg: #101522;
+      --panel: #1b2638;
+      --line: #35445d;
+      --accent: #36c5f0;
+      --winner: #4de09b;
+      --text: #f4f7fb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(140deg, #101522, #182b43);
+      color: var(--text);
+      font: 16px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 22px;
+    }
+
+    main {
+      max-width: 850px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin: 8px 0;
+      color: #62d8ff;
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+    }
+
+    p.sub {
+      text-align: center;
+      color: #c4d2e3;
+      margin-top: 4px;
+    }
+
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      margin: 16px 0;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    label {
+      display: block;
+      margin: 10px 0 6px;
+      font-weight: 650;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #52647e;
+      background: #101a2a;
+      color: #ffffff;
+      font: inherit;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(54, 197, 240, 0.25);
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      background: var(--accent);
+      color: #07131b;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      margin: 8px 6px 0 0;
+      transition: transform 0.12s ease, opacity 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button.secondary {
+      background: #35445d;
+      color: #ffffff;
+    }
+
+    button.save-btn {
+      background: #4de09b;
+      color: #071c12;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .save-status {
+      font-size: 13px;
+      color: var(--winner);
+      margin: 8px 0 0 4px;
+      min-height: 18px;
+    }
+
+    #names {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .match {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      background: #111c2c;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin: 10px 0;
+    }
+
+    .match strong {
+      min-width: 80px;
+      color: #8ee6ff;
+    }
+
+    .match button {
+      margin: 0;
+      flex: 1;
+      min-width: 120px;
+      background: #22324a;
+      color: #f4f7fb;
+      border: 1px solid #445a78;
+    }
+
+    .match button:hover:not(:disabled) {
+      background: #2c405e;
+      border-color: var(--accent);
+    }
+
+    /* Resaltado claro para el ganador seleccionado en cada duelo */
+    .match button.winner,
+    .winner {
+      outline: 2px solid var(--winner);
+      border-color: var(--winner);
+      background: rgba(77, 224, 155, 0.18);
+      color: #e9fff4;
+      box-shadow: 0 0 12px rgba(77, 224, 155, 0.22);
+    }
+
+    .match button.not-selected {
+      opacity: 0.55;
+    }
+
+    .round {
+      margin-top: 20px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(53, 68, 93, 0.6);
+    }
+
+    .round:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .round h3 {
+      color: #8ee6ff;
+      margin: 0 0 10px 0;
+    }
+
+    .champion-box {
+      background: linear-gradient(135deg, rgba(77, 224, 155, 0.18), rgba(54, 197, 240, 0.18));
+      border: 2px solid var(--winner);
+      border-radius: 14px;
+      padding: 24px 20px;
+      text-align: center;
+      margin-top: 10px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 24px rgba(77, 224, 155, 0.25);
+    }
+
+    .champion-box h2 {
+      margin: 0;
+      color: #e9fff4;
+      font-size: clamp(1.6rem, 4vw, 2.3rem);
+      animation: popIn 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
+    }
+
+    .confetti-row {
+      font-size: 1.4rem;
+      letter-spacing: 0.35rem;
+      margin-bottom: 8px;
+      animation: floatY 1.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes floatY {
+      from { transform: translateY(0px); }
+      to { transform: translateY(-5px); }
+    }
+
+    .vs-label {
+      font-weight: 700;
+      color: #9cb2cc;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+    }
+
+    .small {
+      font-size: 13px;
+      color: #b8c6d8;
+    }
+
+    @media (max-width: 520px) {
+      body {
+        padding: 12px;
+      }
+      .match {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+      }
+      .match strong {
+        min-width: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🏆 Torneo Beyblade</h1>
+    <p class="sub">Arma tu torneo, sortea los enfrentamientos y avanza hasta tener un campeón.</p>
+
+    <!-- Sección de configuración inicial -->
+    <section id="setup">
+      <label for="count">¿Cuántos Beyblades van a competir?</label>
+      <input id="count" type="number" min="2" max="64" value="4">
+      <button id="make">Crear participantes</button>
+
+      <div id="nameArea" hidden>
+        <h3>Escribe el nombre de cada Beyblade</h3>
+        <div id="names"></div>
+        <div class="actions-row">
+          <button id="start">🎲 Sortear torneo</button>
+          <button type="button" class="save-btn" id="saveSetup">💾 Guardar</button>
+        </div>
+        <p class="save-status" id="statusSetup"></p>
+      </div>
+
+      <p class="small">Admite de 2 a 64 participantes. Si una ronda queda impar, uno pasará automáticamente.</p>
+    </section>
+
+    <!-- Sección del torneo y bracket -->
+    <section id="game" hidden>
+      <div id="bracket"></div>
+      <div class="actions-row">
+        <button type="button" class="save-btn" id="saveGame">💾 Guardar</button>
+        <button class="secondary" id="reset">Nuevo torneo</button>
+      </div>
+      <p class="save-status" id="statusGame"></p>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'torneo_beyblade_x_data';
+
+    const countInput = document.querySelector('#count');
+    const nameArea = document.querySelector('#nameArea');
+    const namesContainer = document.querySelector('#names');
+    const gameSection = document.querySelector('#game');
+    const bracketContainer = document.querySelector('#bracket');
+    const statusSetup = document.querySelector('#statusSetup');
+    const statusGame = document.querySelector('#statusGame');
+
+    let rounds = [];
+
+    function saveState(showMessage = false) {
+      const state = {
+        count: Number(countInput.value) || 4,
+        names: [...namesContainer.querySelectorAll('input')].map(inp => inp.value),
+        nameAreaHidden: nameArea.hidden,
+        gameHidden: gameSection.hidden,
+        rounds: rounds
+      };
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (showMessage) {
+          const msg = '✅ ¡Guardado correctamente!';
+          statusSetup.textContent = msg;
+          statusGame.textContent = msg;
+          setTimeout(() => {
+            if (statusSetup.textContent === msg) statusSetup.textContent = '';
+            if (statusGame.textContent === msg) statusGame.textContent = '';
+          }, 2500);
+        }
+      } catch (e) {
+        if (showMessage) {
+          const err = '⚠️ No se pudo guardar en este navegador.';
+          statusSetup.textContent = err;
+          statusGame.textContent = err;
+        }
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const state = JSON.parse(raw);
+
+        if (state.count) {
+          countInput.value = Math.max(2, Math.min(64, Number(state.count) || 4));
+        }
+
+        if (Array.isArray(state.names) && state.names.length > 0) {
+          namesContainer.innerHTML = '';
+          state.names.forEach((val, i) => {
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.placeholder = 'Beyblade ' + (i + 1);
+            inp.value = val;
+            inp.setAttribute('aria-label', 'Nombre del Beyblade ' + (i + 1));
+            inp.addEventListener('input', () => saveState(false));
+            namesContainer.append(inp);
+          });
+        }
+
+        if (Array.isArray(state.rounds)) {
+          rounds = state.rounds;
+        }
+
+        nameArea.hidden = state.nameAreaHidden !== undefined ? state.nameAreaHidden : true;
+        gameSection.hidden = state.gameHidden !== undefined ? state.gameHidden : true;
+
+        if (!gameSection.hidden && rounds.length > 0) {
+          render();
+        }
+      } catch (e) {}
+    }
+
+    function buildNameInputs() {
+      const existingValues = [...namesContainer.querySelectorAll('input')].map(inp => inp.value);
+      let n = Math.max(2, Math.min(64, Number(countInput.value) || 2));
+      countInput.value = n;
+      namesContainer.innerHTML = '';
+
+      for (let i = 0; i < n; i++) {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.placeholder = 'Beyblade ' + (i + 1);
+        inp.value = existingValues[i] !== undefined ? existingValues[i] : 'Beyblade ' + (i + 1);
+        inp.setAttribute('aria-label', 'Nombre del Beyblade ' + (i + 1));
+        inp.addEventListener('input', () => saveState(false));
+        namesContainer.append(inp);
+      }
+
+      nameArea.hidden = false;
+      saveState(false);
+    }
+
+    document.querySelector('#make').addEventListener('click', buildNameInputs);
+    document.querySelector('#saveSetup').addEventListener('click', () => saveState(true));
+    document.querySelector('#saveGame').addEventListener('click', () => saveState(true));
+
+    document.querySelector('#start').addEventListener('click', () => {
+      const players = [...namesContainer.querySelectorAll('input')].map(
+        x => x.value.trim() || 'Beyblade'
+      );
+
+      for (let i = players.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [players[i], players[j]] = [players[j], players[i]];
+      }
+
+      rounds = [{ players, winners: {} }];
+      nameArea.hidden = true;
+      gameSection.hidden = false;
+      render();
+      saveState(false);
+    });
+
+    function render() {
+      bracketContainer.innerHTML = '';
+
+      rounds.forEach((round, ri) => {
+        const r = round.players;
+        const selectedWinners = round.winners || {};
+        const isCurrentRound = ri === rounds.length - 1;
+
+        const sec = document.createElement('div');
+        sec.className = 'round';
+        const h = document.createElement('h3');
+        h.textContent = (ri === rounds.length - 1 && r.length === 1) ? '🏆 Campeón' : 'Ronda ' + (ri + 1);
+        sec.append(h);
+
+        if (r.length === 1) {
+          const champBox = document.createElement('div');
+          champBox.className = 'champion-box';
+          const confetti = document.createElement('div');
+          confetti.className = 'confetti-row';
+          confetti.textContent = '🎉 🏆 ✨';
+          const champ = document.createElement('h2');
+          champ.textContent = '👑 ' + r[0];
+          const subtitle = document.createElement('p');
+          subtitle.className = 'small';
+          subtitle.style.margin = '8px 0 0';
+          subtitle.textContent = '¡Campeón indiscutible del Torneo Beyblade X!';
+          champBox.append(confetti, champ, subtitle);
+          sec.append(champBox);
+          bracketContainer.append(sec);
+          return;
+        }
+
+        for (let i = 0; i < r.length; i += 2) {
+          const m = document.createElement('div');
+          m.className = 'match';
+
+          if (i + 1 >= r.length) {
+            m.innerHTML = '<strong>Pasa directo:</strong> ' + esc(r[i]) + ' <span class="small">— avanza por número impar</span>';
+          } else {
+            const label = document.createElement('strong');
+            label.textContent = 'Duelo ' + (i / 2 + 1);
+
+            const playerA = r[i];
+            const playerB = r[i + 1];
+            const matchWinner = selectedWinners[i];
+
+            const btnA = document.createElement('button');
+            btnA.type = 'button';
+            btnA.textContent = playerA;
+            btnA.addEventListener('click', () => advance(ri, playerA, i));
+
+            const vs = document.createElement('span');
+            vs.className = 'vs-label';
+            vs.textContent = 'VS';
+
+            const btnB = document.createElement('button');
+            btnB.type = 'button';
+            btnB.textContent = playerB;
+            btnB.addEventListener('click', () => advance(ri, playerB, i));
+
+            if (matchWinner !== undefined) {
+              if (matchWinner === playerA) {
+                btnA.classList.add('winner');
+                btnB.classList.add('not-selected');
+              } else if (matchWinner === playerB) {
+                btnB.classList.add('winner');
+                btnA.classList.add('not-selected');
+              }
+            }
+
+            if (!isCurrentRound) {
+              btnA.disabled = true;
+              btnB.disabled = true;
+            }
+
+            m.append(label, btnA, vs, btnB);
+          }
+
+          sec.append(m);
+        }
+
+        bracketContainer.append(sec);
+      });
+    }
+
+    function advance(ri, winner, matchIndex) {
+      if (ri !== rounds.length - 1) return;
+
+      const currentRound = rounds[ri];
+      const currentPlayers = currentRound.players;
+      currentRound.winners[matchIndex] = winner;
+
+      const nextPlayers = [];
+      for (let i = 0; i < currentPlayers.length; i += 2) {
+        if (i + 1 >= currentPlayers.length) {
+          nextPlayers.push(currentPlayers[i]);
+        } else {
+          nextPlayers.push(currentRound.winners[i] || null);
+        }
+      }
+
+      if (nextPlayers.some(x => x === null)) {
+        render();
+        saveState(false);
+        return;
+      }
+
+      rounds.push({ players: nextPlayers, winners: {} });
+      render();
+      saveState(false);
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[c]));
+    }
+
+    document.querySelector('#reset').addEventListener('click', () => {
+      rounds = [];
+      gameSection.hidden = true;
+      nameArea.hidden = false;
+      saveState(false);
+    });
+
+    loadState();
+  </script>
+</body>
+</html>
