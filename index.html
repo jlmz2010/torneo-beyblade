@@ -131,9 +131,6 @@
     }
 
     #names {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 10px;
       margin-bottom: 8px;
     }
 
@@ -260,6 +257,10 @@
         min-width: auto;
       }
     }
+    .player { background: #111c2c; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; }
+    .blade-row { display: flex; gap: 8px; margin-top: 8px; }
+    .blade-row button { margin: 0; background: #35445d; color: #fff; }
+    .match button small { display: block; font-weight: 500; opacity: 0.75; }
   </style>
 </head>
 <body>
@@ -269,12 +270,12 @@
 
     <!-- Sección de configuración inicial -->
     <section id="setup">
-      <label for="count">¿Cuántos Beyblades van a competir?</label>
-      <input id="count" type="number" min="2" max="64" value="4">
-      <button id="make">Crear participantes</button>
+      <label for="count">¿Cuántos jugadores van a competir?</label>
+      <input id="count" type="number" min="2" max="16" value="3">
+      <button id="make">Crear jugadores</button>
 
       <div id="nameArea" hidden>
-        <h3>Escribe el nombre de cada Beyblade</h3>
+        <h3>Jugadores y sus Beyblades</h3>
         <div id="names"></div>
         <div class="actions-row">
           <button id="start">🎲 Sortear torneo</button>
@@ -283,7 +284,7 @@
         <p class="save-status" id="statusSetup"></p>
       </div>
 
-      <p class="small">Admite de 2 a 64 participantes. Si una ronda queda impar, uno pasará automáticamente.</p>
+      <p class="small">De 2 a 16 jugadores y hasta 64 Beyblades. El sorteo evita que dos blades del mismo jugador se enfrenten.</p>
     </section>
 
     <!-- Sección del torneo y bracket -->
@@ -298,251 +299,247 @@
   </main>
 
   <script>
-    const STORAGE_KEY = 'torneo_beyblade_x_data';
+    const STORAGE_KEY = 'torneo_beyblade_x_v2';
+    const $ = q => document.querySelector(q);
+    const countInput = $('#count'), nameArea = $('#nameArea'), namesContainer = $('#names');
+    const gameSection = $('#game'), bracketContainer = $('#bracket');
+    const statusSetup = $('#statusSetup'), statusGame = $('#statusGame');
 
-    const countInput = document.querySelector('#count');
-    const nameArea = document.querySelector('#nameArea');
-    const namesContainer = document.querySelector('#names');
-    const gameSection = document.querySelector('#game');
-    const bracketContainer = document.querySelector('#bracket');
-    const statusSetup = document.querySelector('#statusSetup');
-    const statusGame = document.querySelector('#statusGame');
+    let players = [];  // [{name, blades:[texto]}]
+    let blades = [];   // [{name, owner, byes}] del torneo en curso
+    let owners = [];   // nombres de jugadores del torneo en curso
+    let rounds = [];   // [{matches:[{a, b, launcher}], winners:{}}]
 
-    let rounds = [];
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
 
     function saveState(showMessage = false) {
-      const state = {
-        count: Number(countInput.value) || 4,
-        names: [...namesContainer.querySelectorAll('input')].map(inp => inp.value),
-        nameAreaHidden: nameArea.hidden,
-        gameHidden: gameSection.hidden,
-        rounds: rounds
-      };
-
+      let msg = '✅ ¡Guardado correctamente!';
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        if (showMessage) {
-          const msg = '✅ ¡Guardado correctamente!';
-          statusSetup.textContent = msg;
-          statusGame.textContent = msg;
-          setTimeout(() => {
-            if (statusSetup.textContent === msg) statusSetup.textContent = '';
-            if (statusGame.textContent === msg) statusGame.textContent = '';
-          }, 2500);
-        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          count: countInput.value, players, blades, owners, rounds,
+          nameAreaHidden: nameArea.hidden, gameHidden: gameSection.hidden
+        }));
       } catch (e) {
-        if (showMessage) {
-          const err = '⚠️ No se pudo guardar en este navegador.';
-          statusSetup.textContent = err;
-          statusGame.textContent = err;
-        }
+        msg = '⚠️ No se pudo guardar en este navegador.';
+      }
+      if (showMessage) {
+        statusSetup.textContent = statusGame.textContent = msg;
+        setTimeout(() => { statusSetup.textContent = statusGame.textContent = ''; }, 2500);
       }
     }
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const state = JSON.parse(raw);
-
-        if (state.count) {
-          countInput.value = Math.max(2, Math.min(64, Number(state.count) || 4));
-        }
-
-        if (Array.isArray(state.names) && state.names.length > 0) {
-          namesContainer.innerHTML = '';
-          state.names.forEach((val, i) => {
-            const inp = document.createElement('input');
-            inp.type = 'text';
-            inp.placeholder = 'Beyblade ' + (i + 1);
-            inp.value = val;
-            inp.setAttribute('aria-label', 'Nombre del Beyblade ' + (i + 1));
-            inp.addEventListener('input', () => saveState(false));
-            namesContainer.append(inp);
-          });
-        }
-
-        if (Array.isArray(state.rounds)) {
-          rounds = state.rounds;
-        }
-
-        nameArea.hidden = state.nameAreaHidden !== undefined ? state.nameAreaHidden : true;
-        gameSection.hidden = state.gameHidden !== undefined ? state.gameHidden : true;
-
-        if (!gameSection.hidden && rounds.length > 0) {
-          render();
-        }
+        const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (!s) return;
+        countInput.value = s.count;
+        players = s.players || [];
+        blades = s.blades || [];
+        owners = s.owners || [];
+        rounds = s.rounds || [];
+        nameArea.hidden = s.nameAreaHidden;
+        gameSection.hidden = s.gameHidden;
+        renderPlayers();
+        if (!gameSection.hidden) render();
       } catch (e) {}
     }
 
-    function buildNameInputs() {
-      const existingValues = [...namesContainer.querySelectorAll('input')].map(inp => inp.value);
-      let n = Math.max(2, Math.min(64, Number(countInput.value) || 2));
-      countInput.value = n;
-      namesContainer.innerHTML = '';
-
-      for (let i = 0; i < n; i++) {
-        const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.placeholder = 'Beyblade ' + (i + 1);
-        inp.value = existingValues[i] !== undefined ? existingValues[i] : 'Beyblade ' + (i + 1);
-        inp.setAttribute('aria-label', 'Nombre del Beyblade ' + (i + 1));
-        inp.addEventListener('input', () => saveState(false));
-        namesContainer.append(inp);
-      }
-
-      nameArea.hidden = false;
-      saveState(false);
+    function textInput(value, placeholder, onInput) {
+      const inp = el('input');
+      inp.type = 'text';
+      inp.value = value;
+      inp.placeholder = placeholder;
+      inp.setAttribute('aria-label', placeholder);
+      inp.addEventListener('input', () => { onInput(inp.value); saveState(); });
+      return inp;
     }
 
-    document.querySelector('#make').addEventListener('click', buildNameInputs);
-    document.querySelector('#saveSetup').addEventListener('click', () => saveState(true));
-    document.querySelector('#saveGame').addEventListener('click', () => saveState(true));
+    function renderPlayers() {
+      namesContainer.innerHTML = '';
+      players.forEach((p, pi) => {
+        const box = el('div', 'player');
+        box.append(el('label', '', 'Jugador ' + (pi + 1)));
+        box.append(textInput(p.name, 'Nombre del jugador ' + (pi + 1), v => p.name = v));
+        p.blades.forEach((b, bi) => {
+          const row = el('div', 'blade-row');
+          row.append(textInput(b, 'Blade ' + (bi + 1), v => p.blades[bi] = v));
+          if (p.blades.length > 1) {
+            const del = el('button', '', '✕');
+            del.type = 'button';
+            del.setAttribute('aria-label', 'Quitar blade ' + (bi + 1));
+            del.addEventListener('click', () => { p.blades.splice(bi, 1); renderPlayers(); saveState(); });
+            row.append(del);
+          }
+          box.append(row);
+        });
+        const add = el('button', 'secondary', '+ Agregar blade');
+        add.type = 'button';
+        add.addEventListener('click', () => { p.blades.push(''); renderPlayers(); saveState(); });
+        box.append(add);
+        namesContainer.append(box);
+      });
+    }
 
-    document.querySelector('#start').addEventListener('click', () => {
-      const players = [...namesContainer.querySelectorAll('input')].map(
-        x => x.value.trim() || 'Beyblade'
-      );
+    function makePlayers() {
+      const n = Math.max(2, Math.min(16, Number(countInput.value) || 2));
+      countInput.value = n;
+      players = Array.from({ length: n }, (_, i) => players[i] || { name: '', blades: ['', ''] });
+      nameArea.hidden = false;
+      renderPlayers();
+      saveState();
+    }
 
-      for (let i = players.length - 1; i > 0; i--) {
+    function shuffle(a) {
+      for (let i = a.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [players[i], players[j]] = [players[j], players[i]];
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function countByOwner(ids) {
+      const c = {};
+      ids.forEach(id => c[blades[id].owner] = (c[blades[id].owner] || 0) + 1);
+      return c;
+    }
+
+    // Arma una ronda con el máximo posible de duelos entre jugadores distintos.
+    function draw(ids) {
+      let pool = shuffle([...ids]);
+      const matches = [];
+      let bye = null;
+
+      if (pool.length % 2) {
+        const c = countByOwner(pool);
+        const big = Object.keys(c).find(o => c[o] > pool.length / 2);
+        const options = big === undefined ? pool : pool.filter(id => blades[id].owner === Number(big));
+        const fewest = Math.min(...options.map(id => blades[id].byes));
+        bye = options.find(id => blades[id].byes === fewest);
+        blades[bye].byes++;
+        pool = pool.filter(id => id !== bye);
       }
 
-      rounds = [{ players, winners: {} }];
+      while (pool.length) {
+        const c = countByOwner(pool);
+        const forced = pool.find(id => c[blades[id].owner] * 2 >= pool.length);
+        const a = forced !== undefined ? forced : pool[0];
+        pool.splice(pool.indexOf(a), 1);
+        let b = pool.find(id => blades[id].owner !== blades[a].owner);
+        if (b === undefined) b = pool[0];
+        pool.splice(pool.indexOf(b), 1);
+
+        // Si es inevitable un duelo del mismo jugador, otro jugador lanza el segundo blade.
+        let launcher = null;
+        if (blades[a].owner === blades[b].owner) {
+          const others = owners.map((_, i) => i).filter(i => i !== blades[a].owner);
+          launcher = shuffle(others)[0];
+        }
+        matches.push({ a, b, launcher });
+      }
+
+      shuffle(matches);
+      if (bye !== null) matches.push({ a: bye, b: null, launcher: null });
+      return { matches, winners: {} };
+    }
+
+    function start() {
+      owners = [];
+      blades = [];
+      players.forEach((p, pi) => {
+        const list = p.blades.map(b => b.trim()).filter(Boolean);
+        if (!list.length) return;
+        const owner = owners.push(p.name.trim() || 'Jugador ' + (pi + 1)) - 1;
+        list.forEach(name => blades.push({ name, owner, byes: 0 }));
+      });
+      if (owners.length < 2 || blades.length > 64) {
+        statusSetup.textContent = owners.length < 2
+          ? '⚠️ Escribe blades para al menos 2 jugadores.'
+          : '⚠️ Máximo 64 Beyblades.';
+        return;
+      }
+      statusSetup.textContent = '';
+      rounds = [draw(blades.map((_, i) => i))];
       nameArea.hidden = true;
       gameSection.hidden = false;
       render();
-      saveState(false);
-    });
+      saveState();
+    }
+
+    function bladeButton(id, ri, mi, match) {
+      const b = el('button', '', blades[id].name);
+      b.type = 'button';
+      b.append(el('small', '', owners[blades[id].owner]));
+      const w = rounds[ri].winners[mi];
+      if (w !== undefined) b.classList.add(w === id ? 'winner' : 'not-selected');
+      b.disabled = ri !== rounds.length - 1;
+      b.addEventListener('click', () => advance(ri, mi, id));
+      return b;
+    }
 
     function render() {
       bracketContainer.innerHTML = '';
-
       rounds.forEach((round, ri) => {
-        const r = round.players;
-        const selectedWinners = round.winners || {};
-        const isCurrentRound = ri === rounds.length - 1;
+        const sec = el('div', 'round');
 
-        const sec = document.createElement('div');
-        sec.className = 'round';
-        const h = document.createElement('h3');
-        h.textContent = (ri === rounds.length - 1 && r.length === 1) ? '🏆 Campeón' : 'Ronda ' + (ri + 1);
-        sec.append(h);
-
-        if (r.length === 1) {
-          const champBox = document.createElement('div');
-          champBox.className = 'champion-box';
-          const confetti = document.createElement('div');
-          confetti.className = 'confetti-row';
-          confetti.textContent = '🎉 🏆 ✨';
-          const champ = document.createElement('h2');
-          champ.textContent = '👑 ' + r[0];
-          const subtitle = document.createElement('p');
-          subtitle.className = 'small';
-          subtitle.style.margin = '8px 0 0';
-          subtitle.textContent = '¡Campeón indiscutible del Torneo Beyblade X!';
-          champBox.append(confetti, champ, subtitle);
-          sec.append(champBox);
+        if (round.champion !== undefined) {
+          const c = blades[round.champion];
+          sec.append(el('h3', '', '🏆 Campeón'));
+          const box = el('div', 'champion-box');
+          const sub = el('p', 'small', 'Blade de ' + owners[c.owner] + ' · ¡Campeón del torneo!');
+          box.append(el('div', 'confetti-row', '🎉 🏆 ✨'), el('h2', '', '👑 ' + c.name), sub);
+          sec.append(box);
           bracketContainer.append(sec);
           return;
         }
 
-        for (let i = 0; i < r.length; i += 2) {
-          const m = document.createElement('div');
-          m.className = 'match';
-
-          if (i + 1 >= r.length) {
-            m.innerHTML = '<strong>Pasa directo:</strong> ' + esc(r[i]) + ' <span class="small">— avanza por número impar</span>';
+        sec.append(el('h3', '', 'Ronda ' + (ri + 1)));
+        round.matches.forEach((match, mi) => {
+          const m = el('div', 'match');
+          if (match.b === null) {
+            const c = blades[match.a];
+            m.append(el('strong', '', 'Pasa directo:'),
+              el('span', '', c.name + ' (' + owners[c.owner] + ')'));
           } else {
-            const label = document.createElement('strong');
-            label.textContent = 'Duelo ' + (i / 2 + 1);
-
-            const playerA = r[i];
-            const playerB = r[i + 1];
-            const matchWinner = selectedWinners[i];
-
-            const btnA = document.createElement('button');
-            btnA.type = 'button';
-            btnA.textContent = playerA;
-            btnA.addEventListener('click', () => advance(ri, playerA, i));
-
-            const vs = document.createElement('span');
-            vs.className = 'vs-label';
-            vs.textContent = 'VS';
-
-            const btnB = document.createElement('button');
-            btnB.type = 'button';
-            btnB.textContent = playerB;
-            btnB.addEventListener('click', () => advance(ri, playerB, i));
-
-            if (matchWinner !== undefined) {
-              if (matchWinner === playerA) {
-                btnA.classList.add('winner');
-                btnB.classList.add('not-selected');
-              } else if (matchWinner === playerB) {
-                btnB.classList.add('winner');
-                btnA.classList.add('not-selected');
-              }
+            m.append(el('strong', '', 'Duelo ' + (mi + 1)),
+              bladeButton(match.a, ri, mi, match), el('span', 'vs-label', 'VS'),
+              bladeButton(match.b, ri, mi, match));
+            if (match.launcher !== null) {
+              m.append(el('span', 'small', '⚠️ Mismo jugador: ' + owners[match.launcher] +
+                ' lanza ' + blades[match.b].name));
             }
-
-            if (!isCurrentRound) {
-              btnA.disabled = true;
-              btnB.disabled = true;
-            }
-
-            m.append(label, btnA, vs, btnB);
           }
-
           sec.append(m);
-        }
-
+        });
         bracketContainer.append(sec);
       });
     }
 
-    function advance(ri, winner, matchIndex) {
+    function advance(ri, mi, id) {
       if (ri !== rounds.length - 1) return;
-
-      const currentRound = rounds[ri];
-      const currentPlayers = currentRound.players;
-      currentRound.winners[matchIndex] = winner;
-
-      const nextPlayers = [];
-      for (let i = 0; i < currentPlayers.length; i += 2) {
-        if (i + 1 >= currentPlayers.length) {
-          nextPlayers.push(currentPlayers[i]);
-        } else {
-          nextPlayers.push(currentRound.winners[i] || null);
-        }
+      const round = rounds[ri];
+      round.winners[mi] = id;
+      const next = round.matches.map((m, i) => m.b === null ? m.a : round.winners[i]);
+      if (next.every(x => x !== undefined)) {
+        rounds.push(next.length === 1 ? { champion: next[0] } : draw(next));
       }
-
-      if (nextPlayers.some(x => x === null)) {
-        render();
-        saveState(false);
-        return;
-      }
-
-      rounds.push({ players: nextPlayers, winners: {} });
       render();
-      saveState(false);
+      saveState();
     }
 
-    function esc(s) {
-      return String(s).replace(/[&<>"']/g, c => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
-      }[c]));
-    }
-
-    document.querySelector('#reset').addEventListener('click', () => {
+    $('#make').addEventListener('click', makePlayers);
+    $('#start').addEventListener('click', start);
+    $('#saveSetup').addEventListener('click', () => saveState(true));
+    $('#saveGame').addEventListener('click', () => saveState(true));
+    $('#reset').addEventListener('click', () => {
       rounds = [];
       gameSection.hidden = true;
       nameArea.hidden = false;
-      saveState(false);
+      saveState();
     });
 
     loadState();
